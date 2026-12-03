@@ -71,7 +71,7 @@ namespace AdDemo
         
             private async Task RetryLoadWithDelay()
             {
-                await Task.Delay((int)(Adapter.GetRetryDelayInSeconds(Insight) * 1000));
+                await Task.Delay((int)(Adapter.GetRetryDelayInSeconds(Insight, AdUnitId) * 1000));
 #if UNITY_EDITOR
                 if (!Application.isPlaying)
                 {
@@ -131,6 +131,7 @@ namespace AdDemo
         
         private Track _trackA;
         private Track _trackB;
+        private bool _isFirstRequest = true;
         private bool _isFirstResponseReceived;
         
         [Header("Controls")]
@@ -163,10 +164,38 @@ namespace AdDemo
         
         public static InterstitialSim Instance;
         
+        public void OnAdLogicReady()
+        {
+            _load.interactable = true;
+        }
+
         private void LoadTracks()
         {
             LoadTrack(_trackA, _trackB.State);
             LoadTrack(_trackB, _trackA.State);
+
+            var stopWaitingForFirstResponseAfter = Adapter.FirstResponseTimeoutInterstitialMs;
+            if (_isFirstRequest && stopWaitingForFirstResponseAfter > 0)
+            {
+                _isFirstRequest = false;
+                _ = ForceStartSecondTrack(stopWaitingForFirstResponseAfter);
+            }
+        }
+
+        private async Task ForceStartSecondTrack(int stopWaitingForFirstResponseAfter)
+        {
+            await Task.Delay(stopWaitingForFirstResponseAfter);
+#if UNITY_EDITOR
+            if (!Application.isPlaying)
+            {
+                return;
+            }
+#endif
+            if (!_isFirstResponseReceived)
+            {
+                _isFirstResponseReceived = true;
+                LoadTracks();
+            }
         }
 
         private void LoadTrack(Track track, State otherState)
@@ -197,10 +226,17 @@ namespace AdDemo
                 if (insight != null)
                 {
                     track.Insight = insights._interstitial;
-                    var config = new LevelPlayInterstitialAd.Config.Builder()
-                        .SetBidFloor(track.Insight._floorPrice)
-                        .Build();
-                    track.Interstitial = new SLevelPlayInterstitialAd(track.AdUnitId, config);
+                    if (track.Insight._floorPrice >= 0)
+                    {
+                        var config = new LevelPlayInterstitialAd.Config.Builder()
+                            .SetBidFloor(track.Insight._floorPrice)
+                            .Build();
+                        track.Interstitial = new SLevelPlayInterstitialAd(track.AdUnitId, config);
+                    }
+                    else
+                    {
+                        track.Interstitial = new SLevelPlayInterstitialAd(track.AdUnitId);
+                    }
 
                     Adapter.OnExternalMediationRequest(track.Interstitial, track.Insight);
 

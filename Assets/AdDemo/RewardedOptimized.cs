@@ -61,7 +61,7 @@ namespace AdDemo
         
             private async Task RetryLoadWithDelay()
             {
-                await Task.Delay((int)(Adapter.GetRetryDelayInSeconds(Insight) * 1000));
+                await Task.Delay((int)(Adapter.GetRetryDelayInSeconds(Insight, AdUnitId) * 1000));
 #if UNITY_EDITOR
                 if (!Application.isPlaying)
                 {
@@ -127,6 +127,7 @@ namespace AdDemo
 
         private Track _trackA;
         private Track _trackB;
+        private bool _isFirstRequest = true;
         private bool _isFirstResponseReceived;
 
         private RewardedUi _ui;
@@ -144,8 +145,36 @@ namespace AdDemo
         
         public void Load()
         {
+            if (!_ui.IsAutoLoad)
+            {
+                return;
+            }
+
             LoadTrack(_trackA, _trackB.State);
             LoadTrack(_trackB, _trackA.State);
+
+            var stopWaitingForFirstResponseAfter = Adapter.FirstResponseTimeoutRewardedMs;
+            if (_isFirstRequest && stopWaitingForFirstResponseAfter > 0)
+            {
+                _isFirstRequest = false;
+                _ = ForceStartSecondTrack(stopWaitingForFirstResponseAfter);
+            }
+        }
+
+        private async Task ForceStartSecondTrack(int stopWaitingForFirstResponseAfter)
+        {
+            await Task.Delay(stopWaitingForFirstResponseAfter);
+#if UNITY_EDITOR
+            if (!Application.isPlaying)
+            {
+                return;
+            }
+#endif
+            if (!_isFirstResponseReceived)
+            {
+                _isFirstResponseReceived = true;
+                Load();
+            }
         }
 
         private void LoadTrack(Track track, State otherState)

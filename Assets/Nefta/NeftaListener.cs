@@ -20,10 +20,5 @@ namespace Nefta
         {
             Adapter.IOnInsights(id, adapterResponseType, insights);
         }
-        
-        public void IOnNewSessionCallback()
-        {
-            Adapter.IOnNewSessionCallback();
-        }
     }
 }

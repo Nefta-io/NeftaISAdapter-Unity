@@ -20,6 +20,11 @@ namespace AdDemo
         
         public bool IsAutoLoad { get; private set; }
 
+        public void OnAdLogicReady()
+        {
+            _load.interactable = true;
+        }
+
         public void Init(IInterstitial logic)
         {
             _load.onValueChanged.AddListener(OnLoadChanged);

@@ -6,7 +6,7 @@
 	<dict>
 		<key>Headers/NeftaSDK-Swift.h</key>
 		<data>
-		ASFerxw4ZKyYJKhUc/Rygiaiw1Y=
+		UenG+3juUkLHcR2uxa/Qbo1Sa6o=
 		</data>
 		<key>Headers/NeftaSDK.h</key>
 		<data>
@@ -14,27 +14,27 @@
 		</data>
 		<key>Info.plist</key>
 		<data>
-		wKTlHCaS9ew9ob1bRxnTYV8UajM=
+		TV1kbRnX7CG0M17Rll7FoU8w8/o=
 		</data>
 		<key>Modules/NeftaSDK.swiftmodule/arm64-apple-ios.abi.json</key>
 		<data>
-		4ozgh7e75YeN6IkBS5zWcACS1Ys=
+		XcEYWq+0ONB2Jl2SnYrZSmZyGIo=
 		</data>
 		<key>Modules/NeftaSDK.swiftmodule/arm64-apple-ios.private.swiftinterface</key>
 		<data>
-		q4qI5yCsS86uE82V5kpfXu5Ux2o=
+		21wDWRLAr1DDjxhIniqLoLkJsWY=
 		</data>
 		<key>Modules/NeftaSDK.swiftmodule/arm64-apple-ios.swiftdoc</key>
 		<data>
-		NGITrbBDKM5lU305DDh2F4zRMJc=
+		FCLS+a2FFwrmG53ISnLtb+MrKXw=
 		</data>
 		<key>Modules/NeftaSDK.swiftmodule/arm64-apple-ios.swiftinterface</key>
 		<data>
-		q4qI5yCsS86uE82V5kpfXu5Ux2o=
+		21wDWRLAr1DDjxhIniqLoLkJsWY=
 		</data>
 		<key>Modules/NeftaSDK.swiftmodule/arm64-apple-ios.swiftmodule</key>
 		<data>
-		qvhstEnQPa+uyxSjnBVT6rS6ynM=
+		1uYfUoKBSui2ulsv/el77ee5858=
 		</data>
 		<key>Modules/module.modulemap</key>
 		<data>
@@ -51,7 +51,7 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			FJGZjULzWjQtqEm5laFg8CSmKnkd6f/fUJQv4QpIjos=
+			q6iP6Luev2K++HvYe/SKHx1Bl9DSGpr6TjhX6q+pT/c=
 			</data>
 		</dict>
 		<key>Headers/NeftaSDK.h</key>
@@ -65,35 +65,35 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			sRP/3LkJUnOdjJ7jbhCSCPhelUFL1JRwchOT1jZIOm8=
+			zTz0+bCUBenaCo6H6cgej35GcT8fYe9wrYlycIfvR2w=
 			</data>
 		</dict>
 		<key>Modules/NeftaSDK.swiftmodule/arm64-apple-ios.private.swiftinterface</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			Aq4Efd1eplsJTUXPdWm2xB4VMSFLGZnL5lfJcQsv6fY=
+			2hrO57QAMskiALAN/8JVIwr3nWC+/O/c3V9SmvZuD1g=
 			</data>
 		</dict>
 		<key>Modules/NeftaSDK.swiftmodule/arm64-apple-ios.swiftdoc</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			zqN44LRSY5PomgGqM+m9jNaM5XOorf8rzdAZko+sfCY=
+			kWXtIMqYjkp3qPPFPxCKJodgkvP9NXKe6sW3gyMql6Q=
 			</data>
 		</dict>
 		<key>Modules/NeftaSDK.swiftmodule/arm64-apple-ios.swiftinterface</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			Aq4Efd1eplsJTUXPdWm2xB4VMSFLGZnL5lfJcQsv6fY=
+			2hrO57QAMskiALAN/8JVIwr3nWC+/O/c3V9SmvZuD1g=
 			</data>
 		</dict>
 		<key>Modules/NeftaSDK.swiftmodule/arm64-apple-ios.swiftmodule</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			p+j17btMR7m36OCxGdgDqjh7B9HNEcW/7pXkmqBBrYs=
+			qS2CWdVMVWQ23nYxwYJBRkfTdStd8MHyX2P008quqjM=
 			</data>
 		</dict>
 		<key>Modules/module.modulemap</key>

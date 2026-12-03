@@ -19,6 +19,11 @@ namespace AdDemo
         [SerializeField] private Text _status;
         
         public bool IsAutoLoad { get; private set; }
+
+        public void OnAdLogicReady()
+        {
+            _load.interactable = true;
+        }
         
         public void Init(IRewarded logic)
         {

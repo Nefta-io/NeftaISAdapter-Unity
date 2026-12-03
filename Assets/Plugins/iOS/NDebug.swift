@@ -39,8 +39,9 @@ import OSLog
 }
 
 public class AdViewController : UIViewController {
-    
-    private var delayedTask: DispatchWorkItem?
+    private var _delayedTask: DispatchWorkItem?
+    private var _isDelayCallback: Bool = false
+    private var _delayedClickCount: Int = 0
     
     init() {
         super.init(nibName: nil, bundle: nil)
@@ -51,19 +52,19 @@ public class AdViewController : UIViewController {
     }
     
     public override func viewDidLoad() {
-        view.backgroundColor = .white
-                
+        view.backgroundColor = .black
         let screenBounds = UIScreen.main.bounds
         
         let titleLabel = UILabel()
         titleLabel.text = NDebug._title!
         titleLabel.font = UIFont.systemFont(ofSize: 24, weight: .bold)
+        titleLabel.textColor = .white
         titleLabel.textAlignment = .center
         titleLabel.sizeToFit()
         let labelWidth: CGFloat = 300
         titleLabel.frame = CGRect(
             x: (screenBounds.width - labelWidth) / 2,
-            y: 80 + view.safeAreaInsets.top,
+            y: 120 + view.safeAreaInsets.top,
             width: labelWidth,
             height: titleLabel.frame.height
         )
@@ -77,11 +78,10 @@ public class AdViewController : UIViewController {
         closeButton.layer.cornerRadius = 8
         closeButton.frame = CGRect(
             x: screenBounds.width - 80,
-            y: 40 + view.safeAreaInsets.top,
+            y: 80 + view.safeAreaInsets.top,
             width: 40,
             height: 40
         )
-        
         view.addSubview(closeButton)
         
         let centerButton = UIButton(type: .system)
@@ -96,26 +96,54 @@ public class AdViewController : UIViewController {
             width: 300,
             height: 400
         )
-        
         view.addSubview(centerButton)
+        
+        let delaySwitch = UISwitch()
+        let x = (screenBounds.width - 300)
+        let y = (screenBounds.height - 400) / 2 + 420
+        delaySwitch.frame = CGRect(x: x, y: y, width: 40, height: 40)
+        view.addSubview(delaySwitch)
+        let switchLabel = UILabel()
+        switchLabel.frame = CGRect(x: x + 70, y: y - 5, width: 200, height: 40)
+        switchLabel.font = UIFont.systemFont(ofSize: 18, weight: .regular)
+        switchLabel.textColor = .white
+        switchLabel.text = "Delayed callbacks"
+        view.addSubview(switchLabel)
         
         closeButton.addTarget(self, action: #selector(closeTapped), for: .touchUpInside)
         centerButton.addTarget(self, action: #selector(centerTapped), for: .touchUpInside)
+        delaySwitch.addTarget(self, action: #selector(switchToggle), for: .valueChanged)
     }
     
     @objc private func closeTapped() {
+        if _delayedClickCount > 0 {
+            let count = _delayedClickCount
+            DispatchQueue.main.asyncAfter(deadline: .now() + 5.0) {
+                for _ in 0..<count {
+                    NDebug._onClick!()
+                }
+            }
+        }
         NDebug._onClose!()
         dismiss(animated: false, completion: nil)
     }
     
     @objc private func centerTapped() {
-        NDebug._onClick!()
+        if _isDelayCallback {
+            _delayedClickCount += 1
+        } else {
+            NDebug._onClick!()
+        }
+    }
+    
+    @objc private func switchToggle() {
+        _isDelayCallback = !_isDelayCallback
     }
     
     public override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         
-        delayedTask?.cancel()
+        _delayedTask?.cancel()
         
         let task = DispatchWorkItem { [weak self] in
             guard let self = self else { return }
@@ -126,15 +154,15 @@ public class AdViewController : UIViewController {
                 onReward()
             }
         }
-        delayedTask = task
+        _delayedTask = task
         DispatchQueue.main.asyncAfter(deadline: .now() + 3.0, execute: task)
     }
     
     public override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         
-        delayedTask?.cancel()
-        delayedTask = nil
+        _delayedTask?.cancel()
+        _delayedTask = nil
     }
 }
 
@@ -161,97 +189,23 @@ public class AdViewController : UIViewController {
     
     @objc public static func Init(viewController: UIViewController) {
         if _instance == nil {
-            //_instance = DebugServer(viewController: viewController)
-        }
-        
-        DispatchQueue.main.asyncAfter(deadline: .now() + 5.0) {
-            
-            DispatchQueue.global(qos: .background).async {
-                NeftaPlugin._instance!.GetInsightsBridge(requestId: 1, insights: Insights.Interstitial, previousRequestId: -1)
-            }
-                
-            DispatchQueue.global(qos: .background).asyncAfter(deadline: .now() + 2.0) {
-                NeftaPlugin.OnExternalMediationRequest("test", adType: 2, id: "dfd", requestedAdUnitId: "adUnitT", requestedFloorPrice: 3.1, requestId: 1)
-                NeftaPlugin.OnExternalMediationResponse("test", id: "dfd", id2: "dfd2", revenue: 3.3, precision: "dfd", status: 3, providerStatus: "ok", networkStatus: nil, baseObject: nil)
-                NeftaPlugin.OnExternalMediationImpression(false, provider: "test", data: nil, id: "dfd", id2: "dfd2")
-                
-                NeftaPlugin._instance!.GetInsightsBridge(requestId: 7, insights: AdInsight.Types.Interstitial.rawValue, previousRequestId: 1)
-        
-                
-                for  i in 0..<10 {
-                    let id = "dfd"
-                    NeftaPlugin._instance!.GetInsightsBridge(requestId: 1, insights: AdInsight.Types.Interstitial.rawValue, previousRequestId: 1)
-                    NeftaPlugin._instance!.GetInsightsBridge(requestId: i, insights: AdInsight.Types.Interstitial.rawValue, previousRequestId: i - 1)
-                    NeftaPlugin.OnExternalMediationRequest("test", adType: 2, id: "dfd", requestedAdUnitId: "adUnitT", requestedFloorPrice: 3.1, requestId: 1)
-                    NeftaPlugin.OnExternalMediationRequest("test", adType: 2, id: id, requestedAdUnitId: "adUnitT", requestedFloorPrice: 3.1, requestId: i)
-                    NeftaPlugin.OnExternalMediationResponse("test", id: "dfd", id2: "dfd", revenue: 3.3, precision: "dfd", status: 3, providerStatus: "ok", networkStatus: nil, baseObject: nil)
-                    NeftaPlugin.OnExternalMediationResponse("test", id: id, id2: id, revenue: 3.3, precision: "dfd", status: 3, providerStatus: "ok", networkStatus: nil, baseObject: nil)
-                    
-                    NeftaPlugin.OnExternalMediationImpression(false, provider: "test", data: nil, id: "dfd", id2: "dfd")
-                    NeftaPlugin.OnExternalMediationImpression(true, provider: "test", data: nil, id: id, id2: id)
-                    NeftaPlugin.OnExternalMediationImpression(true, provider: "test", data: nil, id: "dfd", id2: "dfd")
-                    NeftaPlugin.OnExternalMediationImpression(true, provider: "test", data: nil, id: id, id2: id)
-                    NeftaPlugin.OnExternalMediationImpression(true, provider: "test", data: nil, id: id, id2: id)
-                }
-            }
-            
-            DispatchQueue.global(qos: .background).asyncAfter(deadline: .now() + 2.0) {
-                NeftaPlugin.OnExternalMediationRequest("test", adType: 2, id: "dfd", requestedAdUnitId: "adUnitT", requestedFloorPrice: 3.1, requestId: 1)
-                NeftaPlugin.OnExternalMediationResponse("test", id: "dfd", id2: "dfd2", revenue: 3.3, precision: "dfd", status: 3, providerStatus: "ok", networkStatus: nil, baseObject: nil)
-                NeftaPlugin.OnExternalMediationImpression(false, provider: "test", data: nil, id: "dfd", id2: "dfd2")
-                
-                NeftaPlugin._instance!.GetInsightsBridge(requestId: 7, insights: AdInsight.Types.Interstitial.rawValue, previousRequestId: 1)
-        
-                
-                for  i in 0..<10 {
-                    let id = "dfd"
-                    NeftaPlugin._instance!.GetInsightsBridge(requestId: 1, insights: AdInsight.Types.Interstitial.rawValue, previousRequestId: 1)
-                    NeftaPlugin._instance!.GetInsightsBridge(requestId: i, insights: AdInsight.Types.Interstitial.rawValue, previousRequestId: i - 1)
-                    NeftaPlugin.OnExternalMediationRequest("test", adType: 2, id: "dfd", requestedAdUnitId: "adUnitT", requestedFloorPrice: 3.1, requestId: 1)
-                    NeftaPlugin.OnExternalMediationRequest("test", adType: 2, id: id, requestedAdUnitId: "adUnitT", requestedFloorPrice: 3.1, requestId: i)
-                    NeftaPlugin.OnExternalMediationResponse("test", id: "dfd", id2: "dfd", revenue: 3.3, precision: "dfd", status: 3, providerStatus: "ok", networkStatus: nil, baseObject: nil)
-                    NeftaPlugin.OnExternalMediationResponse("test", id: id, id2: id, revenue: 3.3, precision: "dfd", status: 3, providerStatus: "ok", networkStatus: nil, baseObject: nil)
-                    
-                    NeftaPlugin.OnExternalMediationImpression(false, provider: "test", data: nil, id: "dfd", id2: "dfd")
-                    NeftaPlugin.OnExternalMediationImpression(true, provider: "test", data: nil, id: id, id2: id)
-                    NeftaPlugin.OnExternalMediationImpression(true, provider: "test", data: nil, id: "dfd", id2: "dfd")
-                    NeftaPlugin.OnExternalMediationImpression(true, provider: "test", data: nil, id: id, id2: id)
-                    NeftaPlugin.OnExternalMediationImpression(true, provider: "test", data: nil, id: id, id2: id)
-                }
-            }
-            
-            DispatchQueue.global(qos: .background).asyncAfter(deadline: .now() + 2.0) {
-                NeftaPlugin.OnExternalMediationRequest("test", adType: 2, id: "dfd", requestedAdUnitId: "adUnitT", requestedFloorPrice: 3.1, requestId: 1)
-                NeftaPlugin.OnExternalMediationResponse("test", id: "dfd", id2: "dfd2", revenue: 3.3, precision: "dfd", status: 3, providerStatus: "ok", networkStatus: nil, baseObject: nil)
-                NeftaPlugin.OnExternalMediationImpression(false, provider: "test", data: nil, id: "dfd", id2: "dfd2")
-                
-                NeftaPlugin._instance!.GetInsightsBridge(requestId: 7, insights: AdInsight.Types.Interstitial.rawValue, previousRequestId: 1)
-        
-                
-                for  i in 0..<10 {
-                    let id = "dfd"
-                    NeftaPlugin._instance!.GetInsightsBridge(requestId: 1, insights: AdInsight.Types.Interstitial.rawValue, previousRequestId: 1)
-                    NeftaPlugin._instance!.GetInsightsBridge(requestId: i, insights: AdInsight.Types.Interstitial.rawValue, previousRequestId: i - 1)
-                    NeftaPlugin.OnExternalMediationRequest("test", adType: 2, id: "dfd", requestedAdUnitId: "adUnitT", requestedFloorPrice: 3.1, requestId: 1)
-                    NeftaPlugin.OnExternalMediationRequest("test", adType: 2, id: id, requestedAdUnitId: "adUnitT", requestedFloorPrice: 3.1, requestId: i)
-                    NeftaPlugin.OnExternalMediationResponse("test", id: "dfd", id2: "dfd", revenue: 3.3, precision: "dfd", status: 3, providerStatus: "ok", networkStatus: nil, baseObject: nil)
-                    NeftaPlugin.OnExternalMediationResponse("test", id: id, id2: id, revenue: 3.3, precision: "dfd", status: 3, providerStatus: "ok", networkStatus: nil, baseObject: nil)
-                    
-                    NeftaPlugin.OnExternalMediationImpression(false, provider: "test", data: nil, id: "dfd", id2: "dfd")
-                    NeftaPlugin.OnExternalMediationImpression(true, provider: "test", data: nil, id: id, id2: id)
-                    NeftaPlugin.OnExternalMediationImpression(true, provider: "test", data: nil, id: "dfd", id2: "dfd")
-                    NeftaPlugin.OnExternalMediationImpression(true, provider: "test", data: nil, id: id, id2: id)
-                    NeftaPlugin.OnExternalMediationImpression(true, provider: "test", data: nil, id: id, id2: id)
-                }
-            }
+            _instance = DebugServer(viewController: viewController)
         }
     }
     
     init(viewController: UIViewController) {
         _viewController = viewController
         super.init()
-
-        _name = UIDevice.current.model
+        
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.count > 1 {
+            let overrideUrl = arguments[1]
+            if  overrideUrl.count > 2 {
+                NeftaPlugin.SetOverride(url: overrideUrl)
+            }
+        }
+        
+        /*_name = UIDevice.current.model
 #if targetEnvironment(simulator)
         if let simModelCode = ProcessInfo().environment["SIMULATOR_MODEL_IDENTIFIER"] {
             _name = simModelCode
@@ -270,14 +224,6 @@ public class AdViewController : UIViewController {
         }
         _bundleId = Bundle.main.bundleIdentifier
         
-        let arguments = ProcessInfo.processInfo.arguments
-        if arguments.count > 1 {
-            let overrideUrl = arguments[1]
-            if  overrideUrl.count > 2 {
-                NeftaPlugin.SetOverride(url: overrideUrl)
-            }
-        }
-        
         NeftaPlugin._instance = nil
         NeftaPlugin.SetDebugTime(offset: 0)
         do {
@@ -292,7 +238,7 @@ public class AdViewController : UIViewController {
             print("DS:No wifi")
         } else {
             StartListening()
-        }
+        }*/
     }
     
     deinit {
@@ -433,88 +379,6 @@ public class AdViewController : UIViewController {
                 case "state":
                     self.SendState(connection: connection, to: sourceName)
                     break
-                case "add_event":
-                    do {
-                        var name : String?
-                        var value: Int64 = 0
-                        var customPayload : String?
-                        if segments[4] == "progression" {
-                            let status = self.ToProgressionStatus(segments[5])
-                            let type = self.ToProgressionType(segments[6])
-                            let source = self.ToProgressionSource(segments[7])
-                            if segments.count > 8 {
-                                name = segments[8]
-                            }
-                            if segments.count > 9 {
-                                value = Int64(segments[9])!
-                            }
-                            if segments.count > 10 {
-                                customPayload = segments[10]
-                            }
-                            NeftaPlugin._instance!.Events.AddProgressionEvent(status: status, type: type, source: source, name: name, value: value, customPayload: customPayload)
-                        } else if segments[4] == "receive" {
-                            let category = self.ToResourceCategory(segments[5])
-                            let method = self.ToReceiveMethod(segments[6])
-                            if (segments.count > 7) {
-                                name = segments[7]
-                            }
-                            if segments.count > 8 {
-                                value = Int64(segments[8])!
-                            }
-                            if segments.count > 9 {
-                                customPayload = segments[9]
-                            }
-                            NeftaPlugin._instance!.Events.AddReceiveEvent(category: category, method: method, name: name, quantity: value, customPayload: customPayload)
-                        } else if segments[4] == "spend" {
-                            let category = self.ToResourceCategory(segments[5])
-                            let method = self.ToSpendMethod(segments[6])
-                            if (segments.count > 7) {
-                                name = segments[7]
-                            }
-                            if segments.count > 8 {
-                                value = Int64(segments[8])!
-                            }
-                            if segments.count > 9 {
-                                customPayload = segments[9]
-                            }
-                            NeftaPlugin._instance!.Events.AddSpendEvent(category: category, method: method, name: name, quantity: value, customPayload: customPayload)
-                            
-                            NeftaPlugin._instance!.Events.AddSpendEvent(category: NeftaEvents.ResourceCategory.SoftCurrency, method: NeftaEvents.SpendMethod.Other, name: "coins", quantity: 5)
-                        } else if segments[4] == "revenue" {
-                            name = segments[5]
-                            let price = Decimal(string: segments[6])!
-                            let currency = segments[7]
-                            if segments.count > 8 {
-                                customPayload = segments[8]
-                            }
-                            NeftaPlugin._instance!.Events.AddPurchaseEvent(name: name!, price: price, currency: currency, customPayload: customPayload)
-                        }
-                        self.SendUdp(connection: connection, to: sourceName, message: "return|add_event")
-                    }
-                case "add_unity_event":
-                    do {
-                        let type = Int(segments[4])!
-                        let category = Int(segments[5])!
-                        let subCategory = Int(segments[6])!
-                        let name = segments[7]
-                        let value = Int64(segments[8])!
-                        var customPayload: String? = nil
-                        if segments.count > 9 {
-                            customPayload = segments[9]
-                        }
-                        var repeatCount: Int64 = 1
-                        if segments.count > 10 {
-                            repeatCount = Int64(segments[10])!
-                        }
-                        
-                        for _ in 0..<repeatCount {
-                            DispatchQueue.global(qos: .background).async {
-                                NeftaPlugin._instance!.Record(type: type, category: category, subCategory: subCategory, name: name, value: value, customPayload: customPayload)
-                            }
-                        }
-                        
-                        self.SendUdp(connection: connection, to: sourceName, message: "return|add_unity_event")
-                    }
                 case "add_external_mediation_request":
                     do {
                         let provider = segments[4]
@@ -531,7 +395,7 @@ public class AdViewController : UIViewController {
                         if segments.count > 12 {
                             networkStatus = segments[12]
                         }
-                        NeftaPlugin.OnExternalMediationResponse(provider, id: id1, id2: id2, revenue: revenue, precision: precision, status: status, providerStatus: providerStatus, networkStatus: networkStatus, baseObject: nil)
+                        NeftaPlugin.OnExternalMediationResponse(provider, id: id1, id2: id2, revenue: revenue, precision: precision, status: status, providerStatus: providerStatus, networkStatus: networkStatus, network: nil, baseObject: nil)
                         self.SendUdp(connection: connection, to: sourceName, message: "return|add_external_mediation_request")
                     }
                 case "add_external_mediation_impression":
@@ -613,120 +477,6 @@ public class AdViewController : UIViewController {
             }
         }
         SendUdp(connection: connection, to: to, message: "state|ios|\(_localPort)|\(_bundleId!)|\(self._version!)|\(_lastLogTime)|\(state)")
-    }
-    
-    private func ToProgressionStatus(_ name: String) -> NeftaEvents.ProgressionStatus {
-        switch name {
-            case "start":
-                return NeftaEvents.ProgressionStatus.Start
-            case "complete":
-                return NeftaEvents.ProgressionStatus.Complete
-            default:
-                return NeftaEvents.ProgressionStatus.Fail
-        }
-    }
-    
-    private func ToProgressionType(_ name: String) -> NeftaEvents.ProgressionType {
-        switch name {
-            case "achievement":
-                return .Achievement
-            case "gameplay_unit":
-                return .GameplayUnit
-            case "item_level":
-                return .ItemLevel
-            case "unlock":
-                return .Unlock
-            case "player_level":
-                return .PlayerLevel
-            case "task":
-                return .Task
-            default:
-                return .Other
-        }
-    }
-    
-    private func ToProgressionSource(_ name: String?) -> NeftaEvents.ProgressionSource {
-        switch name {
-            case nil:
-                return NeftaEvents.ProgressionSource.Undefined
-            case "core_content":
-                return NeftaEvents.ProgressionSource.CoreContent
-            case "optional_content":
-                return NeftaEvents.ProgressionSource.OptionalContent
-            case "boss":
-                return NeftaEvents.ProgressionSource.Boss
-            case "social":
-                return NeftaEvents.ProgressionSource.Social
-            case "special_event":
-                return NeftaEvents.ProgressionSource.SpecialEvent
-            default:
-                return NeftaEvents.ProgressionSource.Other
-        }
-    }
-    
-    private func ToResourceCategory(_ name: String) -> NeftaEvents.ResourceCategory {
-        switch name {
-            case "soft_currency":
-                return NeftaEvents.ResourceCategory.SoftCurrency
-            case "premium_currency":
-                return NeftaEvents.ResourceCategory.PremiumCurrency
-            case "resource":
-                return NeftaEvents.ResourceCategory.Resource
-            case "consumable":
-                return NeftaEvents.ResourceCategory.Consumable
-            case "cosmetic_item":
-                return NeftaEvents.ResourceCategory.CosmeticItem
-            case "core_item":
-                return NeftaEvents.ResourceCategory.CoreItem
-            case "chest":
-                return NeftaEvents.ResourceCategory.Chest
-            case "experience":
-                return NeftaEvents.ResourceCategory.Experience
-            default:
-                return NeftaEvents.ResourceCategory.Other
-        }
-    }
-    
-    private func ToReceiveMethod(_ name: String?) -> NeftaEvents.ReceiveMethod {
-        switch name {
-            case nil:
-                return NeftaEvents.ReceiveMethod.Undefined
-            case "level_end":
-                return NeftaEvents.ReceiveMethod.LevelEnd
-            case "reward":
-                return NeftaEvents.ReceiveMethod.Reward
-            case "loot":
-                return NeftaEvents.ReceiveMethod.Loot
-            case "shop":
-                return NeftaEvents.ReceiveMethod.Shop
-            case "iap":
-                return NeftaEvents.ReceiveMethod.Iap
-            case "create":
-                return NeftaEvents.ReceiveMethod.Create
-            default:
-                return NeftaEvents.ReceiveMethod.Other
-        }
-    }
-    
-    private func ToSpendMethod(_ name: String?) -> NeftaEvents.SpendMethod {
-        switch name {
-            case nil:
-                return NeftaEvents.SpendMethod.Undefined
-            case "boost":
-                return NeftaEvents.SpendMethod.Boost
-            case "continuity":
-                return NeftaEvents.SpendMethod.Continuity
-            case "create":
-                return NeftaEvents.SpendMethod.Create
-            case "unlock":
-                return NeftaEvents.SpendMethod.Unlock
-            case "upgrade":
-                return NeftaEvents.SpendMethod.Upgrade
-            case "shop":
-                return NeftaEvents.SpendMethod.Shop
-            default:
-                return NeftaEvents.SpendMethod.Other
-        }
     }
     
     func GetBroadcastAddress() -> String? {

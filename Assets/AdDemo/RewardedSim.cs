@@ -72,7 +72,7 @@ namespace AdDemo
         
             private async Task RetryLoadWithDelay()
             {
-                await Task.Delay((int)(Adapter.GetRetryDelayInSeconds(Insight) * 1000));
+                await Task.Delay((int)(Adapter.GetRetryDelayInSeconds(Insight, AdUnitId) * 1000));
 #if UNITY_EDITOR
                 if (!Application.isPlaying)
                 {
@@ -137,6 +137,7 @@ namespace AdDemo
         
         private Track _trackA;
         private Track _trackB;
+        private bool _isFirstRequest = true;
         private bool _isFirstResponseReceived;
         
         [Header("Controls")]
@@ -169,10 +170,38 @@ namespace AdDemo
         
         public static RewardedSim Instance;
         
+        public void OnAdLogicReady()
+        {
+            _load.interactable = true;
+        }
+
         private void LoadTracks()
         {
             LoadTrack(_trackA, _trackB.State);
             LoadTrack(_trackB, _trackA.State);
+
+            var stopWaitingForFirstResponseAfter = Adapter.FirstResponseTimeoutRewardedMs;
+            if (_isFirstRequest && stopWaitingForFirstResponseAfter > 0)
+            {
+                _isFirstRequest = false;
+                _ = ForceStartSecondTrack(stopWaitingForFirstResponseAfter);
+            }
+        }
+
+        private async Task ForceStartSecondTrack(int stopWaitingForFirstResponseAfter)
+        {
+            await Task.Delay(stopWaitingForFirstResponseAfter);
+#if UNITY_EDITOR
+            if (!Application.isPlaying)
+            {
+                return;
+            }
+#endif
+            if (!_isFirstResponseReceived)
+            {
+                _isFirstResponseReceived = true;
+                LoadTracks();
+            }
         }
 
         private void LoadTrack(Track track, State otherState)
@@ -197,17 +226,24 @@ namespace AdDemo
         {
             track.State = State.LoadingWithInsights;
             
-            Adapter.GetInsights(Insights.Interstitial, track.Insight, (Insights insights) =>
+            Adapter.GetInsights(Insights.Rewarded, track.Insight, (Insights insights) =>
             {
-                var insight = insights._interstitial;
+                var insight = insights._rewarded;
                 SetStatus($"Load with Insights: {insight}");
                 if (insight != null)
                 {
-                    track.Insight = insights._interstitial;
-                    var config = new SLevelPlayRewardedAd.Config.Builder()
-                        .SetBidFloor(track.Insight._floorPrice)
-                        .Build();
-                    track.Rewarded = new SLevelPlayRewardedAd(track.AdUnitId, config);
+                    track.Insight = insights._rewarded;
+                    if (track.Insight._floorPrice >= 0)
+                    {
+                        var config = new SLevelPlayRewardedAd.Config.Builder()
+                            .SetBidFloor(track.Insight._floorPrice)
+                            .Build();
+                        track.Rewarded = new SLevelPlayRewardedAd(track.AdUnitId, config);
+                    }
+                    else
+                    {
+                        track.Rewarded = new SLevelPlayRewardedAd(track.AdUnitId);
+                    }
 
                     Adapter.OnExternalMediationRequest(track.Rewarded, track.Insight);
 

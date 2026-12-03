@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 namespace Nefta
@@ -23,40 +24,47 @@ namespace Nefta
         
         public Insights(int adapterResponseType, string adapterResponse)
         {
-            if (adapterResponseType == Churn)
+            try
             {
-                var churn = JsonUtility.FromJson<ChurnDto>(adapterResponse);
-                if (churn != null)
+                if (adapterResponseType == Churn)
                 {
-                    _churn = new Churn(churn);   
+                    var churn = JsonUtility.FromJson<ChurnDto>(adapterResponse);
+                    if (churn != null)
+                    {
+                        _churn = new Churn(churn);
+                    }
+                }
+                else if (adapterResponseType == Banner)
+                {
+                    var banner = JsonUtility.FromJson<AdConfigurationDto>(adapterResponse);
+                    if (banner != null)
+                    {
+                        _banner = new AdInsight(Adapter.AdType.Banner, banner);
+                        Insight = _banner;
+                    }
+                }
+                else if (adapterResponseType == Interstitial)
+                {
+                    var interstitial = JsonUtility.FromJson<AdConfigurationDto>(adapterResponse);
+                    if (interstitial != null)
+                    {
+                        _interstitial = new AdInsight(Adapter.AdType.Interstitial, interstitial);
+                        Insight = _interstitial;
+                    }
+                }
+                else if (adapterResponseType == Rewarded)
+                {
+                    var rewarded = JsonUtility.FromJson<AdConfigurationDto>(adapterResponse);
+                    if (rewarded != null)
+                    {
+                        _rewarded = new AdInsight(Adapter.AdType.Rewarded, rewarded);
+                        Insight = _rewarded;
+                    }
                 }
             }
-            else if (adapterResponseType == Banner)
+            catch (Exception e)
             {
-                var banner = JsonUtility.FromJson<AdConfigurationDto>(adapterResponse);
-                if (banner != null)
-                {
-                    _banner = new AdInsight(Adapter.AdType.Banner, banner);
-                    Insight = _banner;
-                }
-            }
-            else if (adapterResponseType == Interstitial)
-            {
-                var interstitial = JsonUtility.FromJson<AdConfigurationDto>(adapterResponse);
-                if (interstitial != null)
-                {
-                    _interstitial = new AdInsight(Adapter.AdType.Interstitial, interstitial);
-                    Insight = _interstitial;
-                }
-            }
-            else if (adapterResponseType == Rewarded)
-            {
-                var rewarded = JsonUtility.FromJson<AdConfigurationDto>(adapterResponse);
-                if (rewarded != null)
-                {
-                    _rewarded = new AdInsight(Adapter.AdType.Rewarded, rewarded);
-                    Insight = _rewarded;
-                }
+                Debug.LogWarning("[NeftaPlugin] ParsingInsight: " + e.Message);
             }
         }
 

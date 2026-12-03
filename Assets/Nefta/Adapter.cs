@@ -31,8 +31,11 @@ namespace Nefta
         public class InitConfigurationDto
         {
             public bool skipOptimization;
+            public bool isSessionOptimized;
             public string nuid;
             public float[] delays;
+            public int firstResponseTimeoutInterstitialInMs;
+            public int firstResponseTimeoutRewardedInMs;
             public int noDynamicResponseRetryInMs;
             public int noDefaultResponseRetryInMs;
         }
@@ -53,13 +56,11 @@ namespace Nefta
         {
             public int _id;
             public IEnumerable<string> _insights;
-            public SynchronizationContext _returnContext;
             public OnInsightsCallback _callback;
 
             public InsightRequest(int id, OnInsightsCallback callback)
             {
                 _id = id;
-                _returnContext = SynchronizationContext.Current;
                 _callback = callback;
             }
         }
@@ -69,7 +70,6 @@ namespace Nefta
 #elif UNITY_IOS
         private delegate void OnReadyDelegate(string initConfig);
         private delegate void OnInsightsDelegate(int requestId, int adapterResponseType, string adapterResponse);
-        private delegate void OnNewSessionCallbackDelegate();
 
         [MonoPInvokeCallback(typeof(OnReadyDelegate))] 
         private static void OnReadyBridge(string initConfig) {
@@ -81,13 +81,17 @@ namespace Nefta
             IOnInsights(requestId, adapterResponseType, adapterResponse);
         }
 
-        [MonoPInvokeCallback(typeof(OnNewSessionCallbackDelegate))] 
-        private static void OnNewSessionCallbackDelegateBridge() {
-            IOnNewSessionCallback();
-        }
-
         [DllImport ("__Internal")]
         private static extern void NeftaPlugin_EnableLogging(bool enable);
+
+        [DllImport ("__Internal")]
+        private static extern void NeftaPlugin_SetInterstitialLogic(bool isOptimized);
+
+        [DllImport ("__Internal")]
+        private static extern void NeftaPlugin_SetRewardedLogic(bool isOptimized);
+
+        [DllImport ("__Internal")]
+        private static extern void NeftaPlugin_SetHasUserConsent(bool hasUserConsent);
 
         [DllImport ("__Internal")]
         private static extern void NeftaPlugin_SetExtraParameter(string key, string value);
@@ -102,7 +106,7 @@ namespace Nefta
         private static extern void NeftaPlugin_OnExternalMediationRequest(string provider, int adType, string id, string requestedAdUnitId, double requestedFloorPrice, int requestId);
 
         [DllImport ("__Internal")]
-        private static extern void NeftaPlugin_OnExternalMediationResponseAsString(string provider, string id, string id2, double revenue, string precision, int status, string providerStatus, string networkStatus, string baseData);
+        private static extern void NeftaPlugin_OnExternalMediationResponseAsString(string provider, string id, string id2, double revenue, string precision, int status, string providerStatus, string networkStatus, string network, string baseData);
 
         [DllImport ("__Internal")]
         private static extern void NeftaPlugin_OnExternalMediationImpressionAsString(bool isClick, string provider, string data, string id, string id2);
@@ -133,13 +137,21 @@ namespace Nefta
         private static List<InsightRequest> _insightRequests;
         private static int _insightId;
         private static List<float> _delays;
-        
+        public static int FirstResponseTimeoutInterstitialMs;
+        public static int FirstResponseTimeoutRewardedMs;
+        public static int NoDynamicResponseRetryInMs;
+        public static int NoDefaultResponseRetryInMs;
+
         private static SynchronizationContext _mainContext;
         private static Action<InitConfiguration> _onReady;
-        private static List<Action> _newSessionCallbacks;
+        private static readonly Dictionary<string, int> ConsecutiveAdFails = new Dictionary<string, int>();
+
+        public static InitConfiguration InitConfiguration;
+        public static bool IsLoggingEnabled;
         
         public static void EnableLogging(bool enable)
         {
+            IsLoggingEnabled = enable;
 #if UNITY_EDITOR
             NeftaPlugin.EnableLogging(enable);
 #elif UNITY_IOS
@@ -163,7 +175,6 @@ namespace Nefta
         {
             _mainContext = SynchronizationContext.Current;
             _onReady = onReady;
-            _newSessionCallbacks = new List<Action>();
 #if UNITY_EDITOR
             _plugin = NeftaPlugin.Init(appId, clientId, "unity-ironsource-levelplay", LevelPlay.PluginVersion);
             _plugin.Listener = new NeftaListener();
@@ -178,6 +189,39 @@ namespace Nefta
 #endif
             _insightRequests = new List<InsightRequest>();
             _delays = new List<float>() { 2 };
+        }
+
+        public static void SetInterstitialLogic(bool isOptimized)
+        {
+#if UNITY_EDITOR
+            NeftaPlugin.SetInterstitialLogic(isOptimized);
+#elif UNITY_IOS
+            NeftaPlugin_SetInterstitialLogic(isOptimized);
+#elif UNITY_ANDROID
+            NeftaPluginClass.CallStatic("SetInterstitialLogic", isOptimized);
+#endif
+        }
+
+        public static void SetRewardedLogic(bool isOptimized)
+        {
+#if UNITY_EDITOR
+            NeftaPlugin.SetRewardedLogic(isOptimized);
+#elif UNITY_IOS
+            NeftaPlugin_SetRewardedLogic(isOptimized);
+#elif UNITY_ANDROID
+            NeftaPluginClass.CallStatic("SetRewardedLogic", isOptimized);
+#endif
+        }
+
+        public static void SetHasUserConsent(bool hasUserConsent)
+        {
+#if UNITY_EDITOR
+            NeftaPlugin.SetHasUserConsent(hasUserConsent);
+#elif UNITY_IOS
+            NeftaPlugin_SetHasUserConsent(hasUserConsent);
+#elif UNITY_ANDROID
+            NeftaPluginClass.CallStatic("SetHasUserConsent", hasUserConsent);
+#endif
         }
 
         public static void Record(GameEvent gameEvent)
@@ -268,7 +312,7 @@ namespace Nefta
             sb.Append("{\"adNetwork\":\"");
             sb.Append(JavaScriptStringEncode(adInfo.AdNetwork));
             sb.Append("\"}");
-            OnExternalMediationResponse(adInfo.AdId, adInfo.AuctionId, adInfo.Revenue ?? 0, adInfo.Precision, 1, null, null, sb.ToString());
+            OnExternalMediationResponse(adInfo.AdId, adInfo.AuctionId, adInfo.Revenue ?? 0, adInfo.Precision, 1, null, null, adInfo.AdNetwork, sb.ToString(), adInfo.AdUnitId);
         }
         
         /// <summary>
@@ -285,17 +329,32 @@ namespace Nefta
             {
                 status = 2;
             }
-            OnExternalMediationResponse(error.AdId, null, -1, null, status, error.ErrorCode.ToString(CultureInfo.InvariantCulture), null, null);
+            OnExternalMediationResponse(error.AdId, null, -1, null, status, error.ErrorCode.ToString(CultureInfo.InvariantCulture), null, null, null, error.AdUnitId);
         }
         
-        private static void OnExternalMediationResponse(string id, string id2, double revenue, string precision, int status, string providerStatus, string networkStatus, string data)
+        private static void OnExternalMediationResponse(string id, string id2, double revenue, string precision, int status, string providerStatus, string networkStatus, string network, string data, string adUnitId)
         {
+            if (!string.IsNullOrEmpty(adUnitId))
+            {
+                if (status == 1)
+                {
+                    ConsecutiveAdFails[adUnitId] = 0;
+                }
+                else if (ConsecutiveAdFails.TryGetValue(adUnitId, out var count))
+                {
+                    ConsecutiveAdFails[adUnitId] = count + 1;
+                }
+                else
+                {
+                    ConsecutiveAdFails[adUnitId] = 1;
+                }
+            }
 #if UNITY_EDITOR
-            _plugin.OnExternalMediationResponseAsString(_mediationProvider, id, id2, revenue, precision, status, providerStatus, networkStatus, data);
+            _plugin.OnExternalMediationResponseAsString(_mediationProvider, id, id2, revenue, precision, status, providerStatus, networkStatus, network, data);
 #elif UNITY_IOS
-            NeftaPlugin_OnExternalMediationResponseAsString(_mediationProvider, id, id2, revenue, precision, status, providerStatus, networkStatus, data);
+            NeftaPlugin_OnExternalMediationResponseAsString(_mediationProvider, id, id2, revenue, precision, status, providerStatus, networkStatus, network, data);
 #elif UNITY_ANDROID
-            _plugin.CallStatic("OnExternalMediationResponseAsString", _mediationProvider, id, id2, revenue, precision, status, providerStatus, networkStatus, data);
+            _plugin.CallStatic("OnExternalMediationResponseAsString", _mediationProvider, id, id2, revenue, precision, status, providerStatus, networkStatus, network, data);
 #endif
         }
 
@@ -333,16 +392,6 @@ namespace Nefta
 #endif
         }
         
-        public static void AddNewSessionCallback(Action newSessionCallback)
-        {
-            _newSessionCallbacks.Add(newSessionCallback);
-        }
-
-        public static void RemoveNewSessionCallback(Action newSessionCallback)
-        {
-            _newSessionCallbacks.Remove(newSessionCallback);
-        }
-        
         public static void GetInsights(int insights, AdInsight previousInsight, OnInsightsCallback callback)
         {
             var id = 0;
@@ -368,7 +417,7 @@ namespace Nefta
 #endif
         }
 
-        public static float GetRetryDelayInSeconds(AdInsight insight)
+        public static float GetRetryDelayInSeconds(AdInsight insight, string adUnitId)
         {
             var consecutiveFails = 1;
             if (insight != null) {
@@ -376,6 +425,10 @@ namespace Nefta
                     return insight._delay;
                 }
                 consecutiveFails = insight._auctionId;
+            }
+            else
+            {
+                ConsecutiveAdFails.TryGetValue(adUnitId, out consecutiveFails);
             }
             var delayIndex = consecutiveFails - 1;
             if (delayIndex < 0) {
@@ -432,7 +485,7 @@ namespace Nefta
                 }
                 catch (Exception e)
                 {
-                    Debug.Log("IOnReady error: " + e.Message);
+                    Debug.LogWarning("[NeftaPlugin] IOnReady error: " + e.Message);
                 }
                 
                 _delays.Clear();
@@ -445,43 +498,44 @@ namespace Nefta
                             _delays.Add(delay);
                         }
                     }
+
+                    FirstResponseTimeoutInterstitialMs = initDto.firstResponseTimeoutInterstitialInMs;
+                    FirstResponseTimeoutRewardedMs = initDto.firstResponseTimeoutRewardedInMs;
+                    NoDynamicResponseRetryInMs = initDto.noDynamicResponseRetryInMs;
+                    NoDefaultResponseRetryInMs = initDto.noDefaultResponseRetryInMs;
                 }
                 if (_delays.Count == 0)
                 {
                     _delays.Add(2);
                 }
-                
+
+                InitConfiguration = new InitConfiguration(initDto);
                 if (_onReady != null)
                 {
-                    _onReady.Invoke(new InitConfiguration(initDto));
+                    _onReady.Invoke(InitConfiguration);
                 }
             }, null);
         }
         
         internal static void IOnInsights(int id, int adapterResponseType, string adapterResponse)
         {
-            lock (_insightRequests)
+            _mainContext.Post(_ =>
             {
-                for (var i = _insightRequests.Count - 1; i >= 0; i--)
+                lock (_insightRequests)
                 {
-                    var insightRequest = _insightRequests[i];
-                    if (insightRequest._id == id)
+                    for (var i = _insightRequests.Count - 1; i >= 0; i--)
                     {
-                        var insights = new Insights(adapterResponseType, adapterResponse);
-                        insightRequest._returnContext.Post(_ => insightRequest._callback(insights), null);
-                        _insightRequests.RemoveAt(i);
-                        break;
+                        var insightRequest = _insightRequests[i];
+                        if (insightRequest._id == id)
+                        {
+                            var insights = new Insights(adapterResponseType, adapterResponse);
+                            insightRequest._callback(insights);
+                            _insightRequests.RemoveAt(i);
+                            break;
+                        }
                     }
                 }
-            }
-        }
-        
-        internal static void IOnNewSessionCallback()
-        {
-            foreach (var newSessionCallback in _newSessionCallbacks)
-            {
-                newSessionCallback.Invoke();
-            }
+            }, null);
         }
         
         private static string JavaScriptStringEncode(string value)

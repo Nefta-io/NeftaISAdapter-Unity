@@ -20,7 +20,7 @@ typedef NS_ENUM(NSInteger, AdType) {
     AdTypeRewarded = 3
 };
 
-+ (double) GetRetryDelayInSeconds:(AdInsight * _Nullable)insight NS_SWIFT_NAME(GetRetryDelayInSeconds(insight:));
++ (double) GetRetryDelayInSeconds:(AdInsight * _Nullable)insight adUnitId:(NSString* _Nonnull)adUnitId NS_SWIFT_NAME(GetRetryDelayInSeconds(insight:adUnitId:));
 
 + (void)OnExternalMediationRequestWithBanner:(LPMBannerAdView * _Nonnull)banner adUnitId:(NSString * _Nonnull)adUnitId insight:(AdInsight * _Nullable)adInsight;
 + (void)OnExternalMediationRequestWithInterstitial:(LPMInterstitialAd * _Nonnull)interstitial adUnitId:(NSString * _Nonnull)adUnitId insight:(AdInsight * _Nullable)adInsight;

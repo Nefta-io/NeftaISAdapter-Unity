@@ -1,16 +1,19 @@
+using System;
+
 namespace Nefta
 {
     public class InitConfiguration
     {
-        public bool _skipOptimization;
+        [Obsolete] public bool _skipOptimization;
         public string _nuid;
+        public bool _isSessionOptimized;
 
         public InitConfiguration(Adapter.InitConfigurationDto dto)
         {
             if (dto != null)
             {
-                _skipOptimization = dto.skipOptimization;
-                _nuid = dto.nuid;   
+                _nuid = dto.nuid;
+                _isSessionOptimized = dto.isSessionOptimized;
             }
         }
     }

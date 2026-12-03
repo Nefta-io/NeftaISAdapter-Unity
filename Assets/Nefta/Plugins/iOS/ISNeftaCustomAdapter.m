@@ -13,8 +13,8 @@ NSString * const _mediationProvider = @"ironsource-levelplay";
 
 @implementation ISNeftaCustomAdapter
 
-+ (double) GetRetryDelayInSeconds:(AdInsight * _Nullable)insight {
-    return (double)[NeftaPlugin GetRetryDelayInSeconds: insight];
++ (double) GetRetryDelayInSeconds:(AdInsight * _Nullable)insight adUnitId:(NSString * _Nonnull)adUnitId {
+    return (double)[NeftaPlugin GetRetryDelayInSeconds: insight adUnitId: adUnitId];
 }
 
 + (void)OnExternalMediationRequestWithBanner:(LPMBannerAdView * _Nonnull)banner adUnitId:(NSString *)adUnitId insight:(AdInsight * _Nullable)insight {
@@ -39,7 +39,7 @@ NSString * const _mediationProvider = @"ironsource-levelplay";
 + (void) OnExternalMediationRequestLoad:(LPMAdInfo * _Nonnull)adInfo {
     NSMutableDictionary *data = [NSMutableDictionary dictionary];
     [data setObject: adInfo.adNetwork forKey: @"adNetwork"];
-    [NeftaPlugin OnExternalMediationResponse: _mediationProvider id: adInfo.adId id2: adInfo.auctionId revenue: adInfo.revenue.doubleValue precision: adInfo.precision status: 1 providerStatus: nil networkStatus: nil baseObject: data];
+    [NeftaPlugin OnExternalMediationResponse: _mediationProvider id: adInfo.adId id2: adInfo.auctionId revenue: adInfo.revenue.doubleValue precision: adInfo.precision status: 1 providerStatus: nil networkStatus: nil network: adInfo.adNetwork baseObject: data];
 }
 
 + (void) OnExternalMediationRequestFail:(NSError * _Nonnull)error {
@@ -53,7 +53,7 @@ NSString * const _mediationProvider = @"ironsource-levelplay";
     }
     NSString *providerStatus = [NSString stringWithFormat:@"%ld", error.code];
     NSString *adId = error.userInfo != nil ? error.userInfo[@"adId"] : @"";
-    [NeftaPlugin OnExternalMediationResponse: _mediationProvider id: adId id2: nil revenue: -1 precision: nil status: status providerStatus: providerStatus networkStatus: nil baseObject: nil];
+    [NeftaPlugin OnExternalMediationResponse: _mediationProvider id: adId id2: nil revenue: -1 precision: nil status: status providerStatus: providerStatus networkStatus: nil network: nil baseObject: nil];
 }
 
 + (void)OnExternalMediationImpression:(LPMImpressionData * _Nonnull)impressionData {
